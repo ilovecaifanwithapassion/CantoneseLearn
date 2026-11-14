@@ -29,17 +29,25 @@
   <!-- Glass Navbar -->
   <nav class="navbar" id="navbar">
     <a href="#hero" class="nav-brand">
+      <span class="nav-brand-mark" aria-hidden="true">粵</span>
       <span>廣東話</span>
-      <span class="badge-hk">PRO</span>
     </a>
 
     <ul class="nav-links" id="nav-links">
-      <li><a href="#learn" class="nav-link active">Learn Path</a></li>
-      <li><a href="#vocab-library" class="nav-link">Vocab Library</a></li>
-      <li><a href="#basics" class="nav-link">Basics</a></li>
-      <li><a href="#jyutping" class="nav-link">Phonology</a></li>
-      <li><a href="#phrases" class="nav-link">Phrases</a></li>
-      <li><a href="#food" class="nav-link">Food & Life</a></li>
+      <li><a href="#learn" class="nav-link active">Learn</a></li>
+      <li><a href="#vocab-library" class="nav-link">Vocabulary</a></li>
+      <li class="nav-dropdown" id="nav-guide-dropdown">
+        <button type="button" class="nav-link nav-dropdown-trigger" aria-expanded="false" aria-haspopup="true">
+          Guide
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
+        <ul class="nav-dropdown-menu" role="menu">
+          <li><a href="#basics" class="nav-link" role="menuitem">Basics</a></li>
+          <li><a href="#jyutping" class="nav-link" role="menuitem">Phonology</a></li>
+          <li><a href="#phrases" class="nav-link" role="menuitem">Phrases</a></li>
+          <li><a href="#food" class="nav-link" role="menuitem">Food &amp; Life</a></li>
+        </ul>
+      </li>
       <li><a href="#grammar" class="nav-link">Grammar</a></li>
       <li><a href="#slang" class="nav-link">Slang</a></li>
     </ul>
@@ -93,29 +101,36 @@
 
   <!-- Hero Section -->
   <header class="hero-section" id="hero">
-    <!-- Parallax Floating Visual Cards -->
-    <div class="hero-floating-card float-1" id="float-card-1">
+    <!-- Soft React-Bits-style Aurora Background -->
+    <div class="hero-aurora" aria-hidden="true">
+      <div class="aurora-orb aurora-orb-1"></div>
+      <div class="aurora-orb aurora-orb-2"></div>
+      <div class="aurora-orb aurora-orb-3"></div>
+    </div>
+
+    <!-- Intentional Ambient Phrase Cards (GSAP Parallax) -->
+    <div class="hero-floating-card float-1" id="float-card-1" data-parallax="-0.16">
       <span class="char">唔該</span>
       <div class="info">
         <div class="jp">m4 goi1</div>
-        <div class="en">Thank you / Excuse me</div>
+        <div class="en">Thank you · Excuse me</div>
       </div>
     </div>
-    <div class="hero-floating-card float-2" id="float-card-2">
+    <div class="hero-floating-card float-2" id="float-card-2" data-parallax="-0.22">
       <span class="char">搞掂</span>
       <div class="info">
         <div class="jp">gaau2 dim2</div>
-        <div class="en">All settled!</div>
+        <div class="en">All settled</div>
       </div>
     </div>
-    <div class="hero-floating-card float-3" id="float-card-3">
+    <div class="hero-floating-card float-3" id="float-card-3" data-parallax="-0.12">
       <span class="char">好正</span>
       <div class="info">
         <div class="jp">hou2 zeng3</div>
-        <div class="en">Awesome / Superb</div>
+        <div class="en">Awesome · Superb</div>
       </div>
     </div>
-    <div class="hero-floating-card float-4" id="float-card-4">
+    <div class="hero-floating-card float-4" id="float-card-4" data-parallax="-0.18">
       <span class="char">屈機</span>
       <div class="info">
         <div class="jp">wat1 gei1</div>
@@ -126,18 +141,18 @@
     <div class="hero-content" id="hero-interactive-content">
       <div class="hero-pill">
         <span>🇭🇰</span>
-        <span>2,500+ Dictionary Words · Duolingo Gamified Path</span>
+        <span>2,400+ Dictionary Words · Interactive Skill Path</span>
       </div>
-      <h1 class="hero-title">
-        Master Everyday
-        <span class="chinese-accent">廣東話</span>
+      <h1 class="hero-title" id="hero-title">
+        <span class="hero-title-en" data-split-text>Master Everyday</span>
+        <span class="chinese-accent" data-split-text>廣東話</span>
       </h1>
       <p class="hero-subtitle">
-        From absolute beginner phonology to fluent street slang. Powered by verified open dictionary data with an interactive gamified skill tree.
+        From absolute beginner phonology to fluent street slang. Powered by verified open dictionary data with a calm, structured skill tree.
       </p>
       <div class="hero-actions">
-        <a href="#learn" class="btn btn-primary">Start Skill Path 🎮</a>
-        <a href="#vocab-library" class="btn btn-secondary">Explore 2,400+ Vocab 📚</a>
+        <a href="#learn" class="btn btn-primary btn-magnet">Start Skill Path</a>
+        <a href="#vocab-library" class="btn btn-secondary btn-magnet">Explore Vocab</a>
       </div>
     </div>
 
@@ -380,7 +395,7 @@
           <button class="level-tab-btn" data-level="3">L3 Intermediate (450)</button>
           <button class="level-tab-btn" data-level="4">L4 Upper-Int (420)</button>
           <button class="level-tab-btn" data-level="5">L5 Advanced (380)</button>
-          <button class="level-tab-btn" data-level="6">L6 Pro & Slang (385)</button>
+          <button class="level-tab-btn" data-level="6">L6 Fluency &amp; Slang (380)</button>
         </div>
 
         <!-- Filter & Search Controls -->
@@ -601,7 +616,7 @@
   <!-- ==========================================================================
        DUOLINGO LESSON EXERCISE RUNNER OVERLAY
        ========================================================================== -->
-  <div class="duo-runner-overlay" id="duo-runner-overlay" role="dialog" aria-modal="true">
+  <div class="duo-runner-overlay" id="duo-runner-overlay" role="dialog" aria-modal="true" data-lenis-prevent>
     <!-- Top Header with Hearts & Progress Bar -->
     <div class="duo-runner-header">
       <button class="duo-runner-close-btn" id="duo-runner-close" title="Exit Lesson">✕</button>
@@ -635,7 +650,7 @@
     </div>
 
     <!-- Lesson Completion Overlay — "Great Job!" -->
-    <div class="duo-completion-overlay" id="duo-completion-overlay">
+    <div class="duo-completion-overlay" id="duo-completion-overlay" data-lenis-prevent>
       <canvas id="confetti-canvas"></canvas>
       <div class="completion-inner" id="completion-inner">
         <!-- Animated checkmark SVG -->
@@ -707,7 +722,7 @@
         <input type="text" id="global-search-input" placeholder="Search Cantonese, Jyutping, English definitions, slang..." autocomplete="off">
         <button class="btn-icon" id="search-close-btn" title="Close Search (Esc)">✕</button>
       </div>
-      <div class="search-results-list" id="search-results-list"></div>
+      <div class="search-results-list" id="search-results-list" data-lenis-prevent></div>
     </div>
   </div>
 
@@ -753,7 +768,7 @@
 
   <!-- Credits & Open Licenses Modal Dialog -->
   <div class="search-modal-backdrop" id="credits-modal" role="dialog" aria-modal="true">
-    <div class="search-dialog" style="max-width: 650px; padding: 2.2rem; max-height: 85vh; overflow-y: auto;">
+    <div class="search-dialog" style="max-width: 650px; padding: 2.2rem; max-height: 85vh; overflow-y: auto;" data-lenis-prevent>
       <h3 style="font-size: 1.5rem; font-weight: 800; color: var(--text-primary); margin-bottom: 0.8rem;">📜 Dataset Credits & Open Licenses</h3>
       <p style="font-size: 0.92rem; color: var(--text-secondary); line-height: 1.6; margin-bottom: 1.5rem;">
         This platform is built on community-driven open dictionary resources:
@@ -808,7 +823,7 @@
         <a href="#" id="footer-credits-link">Credits & Licenses</a>
       </nav>
       <p style="margin-bottom: 0.5rem;">
-        CantoneseLearn Pro · Built strictly with vanilla HTML5, CSS3 & JavaScript · Apple typography & aesthetics.
+        CantoneseLearn · Built with vanilla HTML5, CSS3 &amp; JavaScript · GSAP &amp; Lenis smooth motion.
       </p>
       <p style="font-size: 0.8rem; color: var(--text-tertiary);">
         All Romanization adheres to the Linguistic Society of Hong Kong (LSHK) Jyutping standard.
@@ -820,6 +835,12 @@
       </div>
     </div>
   </footer>
+
+  <!-- Motion & Audio Libraries (Local) -->
+  <script src="js/lib/gsap.min.js"></script>
+  <script src="js/lib/ScrollTrigger.min.js"></script>
+  <script src="js/lib/lenis.min.js"></script>
+  <script src="js/audio.js"></script>
 
   <!-- Main JavaScript App -->
   <script src="js/main.js"></script>

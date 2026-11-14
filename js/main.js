@@ -1,8 +1,8 @@
 /**
- * CantoneseLearn Pro - Main Application Controller
- * Handles Apple-aesthetic UI, Leveled Vocab Library, Duolingo-style Skill Tree,
- * 8 Interactive Exercise Types, Web Audio SFX, Spaced Repetition (Leitner 4-box),
- * HanziWriter Stroke Trainer, Free Draw Canvas, and Real XP Progression System.
+ * CantoneseLearn - Main Application Controller
+ * Handles UI, Leveled Vocab Library, Skill Tree, 8 Interactive Exercise Types,
+ * Web Audio SFX, Spaced Repetition (Leitner 4-box), Writing Studio, XP System,
+ * and Lenis + GSAP motion.
  */
 
 (function () {
@@ -136,7 +136,8 @@
     currentTypingIndex: 0,
 
     audioCtx: null,
-    hkVoice: null
+    lenis: null,
+    gsapCtx: null
   };
 
   // Streak verification
@@ -195,38 +196,8 @@
     if (typeof drawTianGrid === 'function') drawTianGrid();
   }
 
-  // --- 3. Web Speech API & Tone Pitch Contour Synthesizer ---
-  function initSpeech() {
-    if ('speechSynthesis' in window) {
-      const updateVoices = () => {
-        const vList = window.speechSynthesis.getVoices();
-        appState.hkVoice = vList.find(v =>
-          v.lang === 'zh-HK' || v.lang === 'yue-HK' ||
-          v.name.toLowerCase().includes('hong kong') ||
-          v.name.toLowerCase().includes('cantonese') ||
-          v.name.toLowerCase().includes('sin-ji')
-        ) || null;
-      };
-      updateVoices();
-      if (window.speechSynthesis.onvoiceschanged !== undefined) {
-        window.speechSynthesis.onvoiceschanged = updateVoices;
-      }
-    }
-  }
-
-  window.speakText = function (text, rate = 0.88) {
-    if (!('speechSynthesis' in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'zh-HK';
-      u.rate = rate;
-      if (appState.hkVoice) u.voice = appState.hkVoice;
-      window.speechSynthesis.speak(u);
-    } catch (e) {
-      console.warn('Speech error:', e);
-    }
-  };
+  // --- 3. Tone Pitch Contour & Game SFX Synthesizer ---
+  // Pronunciation playback (window.playPronunciation & window.speakText) lives in js/audio.js
 
   // Web Audio Context Synthesizer (Pitch contour & Sound FX)
   function getAudioContext() {
@@ -341,44 +312,190 @@
       setTimeout(() => t.remove(), 320);
     }, 2800);
   }
+  window.showToast = showToast;
 
-  // --- 4. Scroll Experience & Active Nav ---
-  function initScrollExperience() {
-    const bar = document.getElementById('scroll-progress-bar');
-    const heroContent = document.getElementById('hero-interactive-content');
-    const floatCards = [
-      document.getElementById('float-card-1'),
-      document.getElementById('float-card-2'),
-      document.getElementById('float-card-3'),
-      document.getElementById('float-card-4')
-    ];
+  // --- 4. Smooth Scrolling (Lenis + GSAP ScrollTrigger) & Hero Motion ---
+  function pauseSmoothScroll() {
+    if (appState.lenis) appState.lenis.stop();
+  }
 
-    window.addEventListener('scroll', () => {
-      const scrollY = window.scrollY;
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      if (bar && max > 0) bar.style.width = (Math.min(100, Math.max(0, (scrollY / max) * 100))) + '%';
+  function resumeSmoothScroll() {
+    if (appState.lenis) appState.lenis.start();
+  }
 
-      if (heroContent && scrollY < 650) {
-        heroContent.style.transform = `scale(${Math.max(0.88, 1 - scrollY * 0.0003)}) translateY(${scrollY * 0.25}px)`;
-        heroContent.style.opacity = Math.max(0, 1 - scrollY * 0.0018);
-      }
+  function refreshScrollTriggers() {
+    if (typeof ScrollTrigger !== 'undefined') {
+      ScrollTrigger.refresh();
+    }
+  }
 
-      if (scrollY < 750) {
-        if (floatCards[0]) floatCards[0].style.transform = `rotate(-5deg) translateY(${scrollY * -0.15}px)`;
-        if (floatCards[1]) floatCards[1].style.transform = `rotate(6deg) translateY(${scrollY * -0.22}px)`;
-        if (floatCards[2]) floatCards[2].style.transform = `rotate(4deg) translateY(${scrollY * -0.12}px)`;
-        if (floatCards[3]) floatCards[3].style.transform = `rotate(-6deg) translateY(${scrollY * -0.18}px)`;
-      }
-    }, { passive: true });
+  function scrollToTarget(target) {
+    if (!target) return;
+    const el = typeof target === 'string' ? document.querySelector(target) : target;
+    if (!el) return;
+    if (appState.lenis) {
+      appState.lenis.scrollTo(el, { offset: -68 });
+    } else {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
 
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach(e => {
-        if (e.isIntersecting) e.target.classList.add('is-visible');
+  function splitTextElements() {
+    document.querySelectorAll('[data-split-text]').forEach(el => {
+      if (el.dataset.splitDone) return;
+      el.dataset.splitDone = '1';
+      const text = el.textContent;
+      el.setAttribute('aria-label', text);
+      el.textContent = '';
+      Array.from(text).forEach(ch => {
+        const span = document.createElement('span');
+        span.className = 'split-char';
+        span.textContent = ch === ' ' ? '\u00A0' : ch;
+        el.appendChild(span);
       });
-    }, { threshold: 0.08 });
-    document.querySelectorAll('.fade-in-section').forEach(s => observer.observe(s));
+    });
+  }
 
-    const navLinks = document.querySelectorAll('.nav-link');
+  function initScrollExperience() {
+    const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const bar = document.getElementById('scroll-progress-bar');
+
+    // 1. Initialize Lenis once at root (disabled if reduced motion)
+    if (!prefersReduced && typeof Lenis !== 'undefined') {
+      appState.lenis = new Lenis({
+        lerp: 0.09,
+        smoothWheel: true,
+        syncTouch: false
+      });
+
+      if (typeof ScrollTrigger !== 'undefined') {
+        appState.lenis.on('scroll', ScrollTrigger.update);
+      }
+
+      appState.lenis.on('scroll', ({ progress }) => {
+        if (bar) bar.style.width = `${Math.min(100, Math.max(0, progress * 100))}%`;
+      });
+
+      if (typeof gsap !== 'undefined') {
+        const rafTick = (time) => appState.lenis && appState.lenis.raf(time * 1000);
+        gsap.ticker.add(rafTick);
+        gsap.ticker.lagSmoothing(0);
+      } else {
+        const rafLoop = (time) => {
+          if (appState.lenis) {
+            appState.lenis.raf(time);
+            requestAnimationFrame(rafLoop);
+          }
+        };
+        requestAnimationFrame(rafLoop);
+      }
+    } else {
+      // Fallback scroll progress bar when reduced motion is enabled
+      window.addEventListener('scroll', () => {
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        if (bar && max > 0) bar.style.width = `${Math.min(100, Math.max(0, (window.scrollY / max) * 100))}%`;
+      }, { passive: true });
+    }
+
+    // 2. GSAP Hero Intro, Section Reveals, Parallax & Magnet CTAs
+    if (!prefersReduced && typeof gsap !== 'undefined') {
+      if (typeof ScrollTrigger !== 'undefined') {
+        gsap.registerPlugin(ScrollTrigger);
+      }
+
+      splitTextElements();
+
+      appState.gsapCtx = gsap.context(() => {
+        // Staggered Hero Intro Timeline (< 0.8s)
+        const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+        tl.from('.hero-pill', { y: 14, opacity: 0, duration: 0.45 })
+          .from('.hero-title .split-char', {
+            y: 22,
+            opacity: 0,
+            duration: 0.45,
+            stagger: 0.018
+          }, '-=0.25')
+          .from('.hero-subtitle', { y: 16, opacity: 0, duration: 0.45 }, '-=0.25')
+          .from('.hero-actions .btn', { y: 14, opacity: 0, duration: 0.4, stagger: 0.08 }, '-=0.25')
+          .from('.hero-floating-card', { y: 18, opacity: 0, duration: 0.5, stagger: 0.06 }, '-=0.35');
+
+        // Subtle Hero Scroll Parallax & Section Reveals
+        if (typeof ScrollTrigger !== 'undefined') {
+          gsap.to('#hero-interactive-content', {
+            y: 70,
+            opacity: 0.15,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: '#hero',
+              start: 'top top',
+              end: 'bottom top',
+              scrub: true
+            }
+          });
+
+          document.querySelectorAll('.hero-floating-card').forEach(card => {
+            const speed = parseFloat(card.dataset.parallax || '-0.15');
+            gsap.to(card, {
+              y: speed * 420,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: '#hero',
+                start: 'top top',
+                end: 'bottom top',
+                scrub: true
+              }
+            });
+          });
+
+          document.querySelectorAll('.fade-in-section').forEach(sec => {
+            ScrollTrigger.create({
+              trigger: sec,
+              start: 'top 86%',
+              once: true,
+              onEnter: () => sec.classList.add('is-visible')
+            });
+          });
+        }
+
+        // React-Bits-style Magnet Effect on Hero CTA Buttons (desktop pointer)
+        if (window.matchMedia('(pointer: fine)').matches) {
+          document.querySelectorAll('.btn-magnet').forEach(btn => {
+            const xTo = gsap.quickTo(btn, 'x', { duration: 0.35, ease: 'power3.out' });
+            const yTo = gsap.quickTo(btn, 'y', { duration: 0.35, ease: 'power3.out' });
+            btn.addEventListener('mousemove', (e) => {
+              const rect = btn.getBoundingClientRect();
+              const dx = (e.clientX - (rect.left + rect.width / 2)) * 0.14;
+              const dy = (e.clientY - (rect.top + rect.height / 2)) * 0.14;
+              xTo(Math.max(-8, Math.min(8, dx)));
+              yTo(Math.max(-6, Math.min(6, dy)));
+            });
+            btn.addEventListener('mouseleave', () => {
+              xTo(0);
+              yTo(0);
+            });
+          });
+        }
+      });
+    } else {
+      // Immediately reveal sections when reduced motion is preferred
+      document.querySelectorAll('.fade-in-section').forEach(s => s.classList.add('is-visible'));
+    }
+
+    // 3. Smooth Anchor Scrolling via Lenis
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+      anchor.addEventListener('click', (e) => {
+        const href = anchor.getAttribute('href');
+        if (!href || href === '#') return;
+        const target = document.querySelector(href);
+        if (target) {
+          e.preventDefault();
+          scrollToTarget(target);
+        }
+      });
+    });
+
+    // 4. Active Nav Section Observer
+    const navLinks = document.querySelectorAll('.nav-links .nav-link[href^="#"]');
     const sections = document.querySelectorAll('section[id], header[id]');
     const navObs = new IntersectionObserver((entries) => {
       entries.forEach(e => {
@@ -392,14 +509,43 @@
     }, { rootMargin: '-20% 0px -70% 0px' });
     sections.forEach(s => navObs.observe(s));
 
+    // 5. Guide Dropdown & Mobile Nav Toggle
+    const dropdown = document.getElementById('nav-guide-dropdown');
+    const dropdownTrigger = dropdown ? dropdown.querySelector('.nav-dropdown-trigger') : null;
+    if (dropdown && dropdownTrigger) {
+      dropdownTrigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = dropdown.classList.toggle('open');
+        dropdownTrigger.setAttribute('aria-expanded', String(isOpen));
+      });
+      document.addEventListener('click', (e) => {
+        if (!dropdown.contains(e.target)) {
+          dropdown.classList.remove('open');
+          dropdownTrigger.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+
     const mobileBtn = document.getElementById('mobile-menu-toggle');
     const navLinksList = document.getElementById('nav-links');
     if (mobileBtn && navLinksList) {
       mobileBtn.addEventListener('click', () => navLinksList.classList.toggle('mobile-open'));
       navLinksList.querySelectorAll('a').forEach(a => {
-        a.addEventListener('click', () => navLinksList.classList.remove('mobile-open'));
+        a.addEventListener('click', () => {
+          navLinksList.classList.remove('mobile-open');
+          if (dropdown) dropdown.classList.remove('open');
+        });
       });
     }
+
+    // 6. Clean up GSAP & Lenis on page unload
+    window.addEventListener('beforeunload', () => {
+      if (appState.gsapCtx) appState.gsapCtx.revert();
+      if (appState.lenis) {
+        appState.lenis.destroy();
+        appState.lenis = null;
+      }
+    });
   }
 
   // --- 5. Dashboard & Live XP Stats Updater ---
@@ -564,7 +710,7 @@
         if (appState.vocabFilter.page > 1) {
           appState.vocabFilter.page--;
           renderVocabLibrary();
-          document.getElementById('vocab-library').scrollIntoView({ behavior: 'smooth' });
+          scrollToTarget('#vocab-library');
         }
       });
     }
@@ -573,7 +719,7 @@
       nextBtn.addEventListener('click', () => {
         appState.vocabFilter.page++;
         renderVocabLibrary();
-        document.getElementById('vocab-library').scrollIntoView({ behavior: 'smooth' });
+        scrollToTarget('#vocab-library');
       });
     }
 
@@ -712,6 +858,7 @@
         </div>
       `;
     }).join('');
+    refreshScrollTriggers();
   }
 
   // --- 7. Duolingo-Style Skill Tree Curriculum Engine ---
@@ -736,6 +883,7 @@
       if (viewWriting) viewWriting.style.display = view === 'writing' ? 'block' : 'none';
 
       if (view === 'srs') updateDashboardStats();
+      refreshScrollTriggers();
     }
 
     if (btnPath) btnPath.addEventListener('click', () => switchLearnSubView('path'));
@@ -911,6 +1059,7 @@
     const compOverlay = document.getElementById('duo-completion-overlay');
     if (compOverlay) compOverlay.classList.remove('open');
     if (overlay) overlay.classList.add('open');
+    pauseSmoothScroll();
 
     renderCurrentExercise();
   }
@@ -1535,7 +1684,9 @@
       compOverlay.classList.remove('open');
       const runnerOverlay = document.getElementById('duo-runner-overlay');
       if (runnerOverlay) runnerOverlay.classList.remove('open');
+      resumeSmoothScroll();
       renderSkillPath();
+      refreshScrollTriggers();
     };
 
     if (finishBtn) {
@@ -2223,12 +2374,14 @@
     function open() {
       if (!modal) return;
       modal.classList.add('open');
+      pauseSmoothScroll();
       if (input) { input.value = ''; input.focus(); }
       queryResults('');
     }
 
     function close() {
       if (modal) modal.classList.remove('open');
+      resumeSmoothScroll();
     }
 
     if (trigger) trigger.addEventListener('click', open);
@@ -2281,12 +2434,13 @@
   window.jumpToWord = function (id) {
     const modal = document.getElementById('search-modal');
     if (modal) modal.classList.remove('open');
+    resumeSmoothScroll();
     const libSection = document.getElementById('vocab-library');
     if (libSection) {
       appState.vocabFilter.search = '';
       appState.vocabFilter.level = 'all';
       renderVocabLibrary();
-      libSection.scrollIntoView({ behavior: 'smooth' });
+      scrollToTarget(libSection);
     }
   };
 
@@ -2299,10 +2453,14 @@
 
     const open = (e) => {
       if (e) e.preventDefault();
-      if (modal) modal.classList.add('open');
+      if (modal) {
+        modal.classList.add('open');
+        pauseSmoothScroll();
+      }
     };
     const close = () => {
       if (modal) modal.classList.remove('open');
+      resumeSmoothScroll();
     };
 
     if (openBtn) openBtn.addEventListener('click', open);
@@ -2319,15 +2477,24 @@
     if (link) {
       link.addEventListener('click', e => {
         e.preventDefault();
-        if (modal) modal.classList.add('open');
+        if (modal) {
+          modal.classList.add('open');
+          pauseSmoothScroll();
+        }
       });
     }
     if (closeBtn && modal) {
-      closeBtn.addEventListener('click', () => modal.classList.remove('open'));
+      closeBtn.addEventListener('click', () => {
+        modal.classList.remove('open');
+        resumeSmoothScroll();
+      });
     }
     if (modal) {
       modal.addEventListener('click', e => {
-        if (e.target === modal) modal.classList.remove('open');
+        if (e.target === modal) {
+          modal.classList.remove('open');
+          resumeSmoothScroll();
+        }
       });
     }
   }
@@ -2350,6 +2517,7 @@
       runnerClose.addEventListener('click', () => {
         if (confirm('Leave lesson? Your current session progress will not be saved.')) {
           document.getElementById('duo-runner-overlay').classList.remove('open');
+          resumeSmoothScroll();
         }
       });
     }
@@ -2395,7 +2563,6 @@
   // --- Initializer on DOM Ready ---
   document.addEventListener('DOMContentLoaded', () => {
     initTheme();
-    initSpeech();
     initScrollExperience();
 
     renderTones();
@@ -2414,6 +2581,7 @@
     initAuxiliaryControls();
 
     updateDashboardStats();
+    refreshScrollTriggers();
   });
 
 })();
